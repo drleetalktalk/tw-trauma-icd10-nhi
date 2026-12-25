@@ -11,13 +11,17 @@
 (function (global) {
   'use strict';
 
+  var activeBasketSet = null;
+
   function attrs(partId, label, selectedId) {
     var active = partId === selectedId ? ' active' : '';
-    return 'class="hit-part' + active + '" data-part="' + partId + '" role="button" tabindex="0" aria-label="' + label + '"';
+    var inBasket = activeBasketSet && activeBasketSet[partId] ? ' in-basket' : '';
+    return 'class="hit-part' + active + inBasket + '" data-part="' + partId + '" role="button" tabindex="0" aria-label="' + label + '"';
   }
 
   function partTag(tag, attrStr, partId, label, selectedId) {
-    return '<' + tag + ' ' + attrStr + ' ' + attrs(partId, label, selectedId) + '><title>' + label + '</title></' + tag + '>';
+    var titleText = activeBasketSet && activeBasketSet[partId] ? (label + '（已加入清單）') : label;
+    return '<' + tag + ' ' + attrStr + ' ' + attrs(partId, label, selectedId) + '><title>' + titleText + '</title></' + tag + '>';
   }
 
   function renderFullBody(view, selectedId) {
@@ -262,7 +266,13 @@
     ].join('');
   }
 
-  function renderBodySvg(viewMode, selectedId) {
+  function renderBodySvg(viewMode, selectedId, basketPartIds) {
+    activeBasketSet = {};
+    if (Array.isArray(basketPartIds)) {
+      basketPartIds.forEach(function (id) { activeBasketSet[id] = true; });
+    } else if (basketPartIds && typeof basketPartIds.forEach === 'function') {
+      basketPartIds.forEach(function (id) { activeBasketSet[id] = true; });
+    }
     if (viewMode === 'head') return renderHeadZoom(selectedId);
     if (viewMode === 'hand_r') return renderHandZoom('r', selectedId);
     if (viewMode === 'hand_l') return renderHandZoom('l', selectedId);

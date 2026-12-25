@@ -26,6 +26,7 @@
       </div>
       <div class="header-actions">
         <span class="pill-badge"><span class="dot"></span>2023 ICD-10-CM · 離線可用</span>
+        <button id="resetAllBtn" class="icon-btn btn-reset-header" type="button" title="清空目前所有選項與多處傷口清單（保留常用收藏）">🔄 一鍵清空</button>
         <button id="themeToggle" class="icon-btn" type="button" title="切換淺色／深色模式">深色模式</button>
       </div>
     </div>
@@ -62,6 +63,17 @@
           <button type="button" class="chip-btn" data-zoom="hand_l">左手／指</button>
           <button type="button" class="chip-btn" data-zoom="foot_r">右足／趾</button>
           <button type="button" class="chip-btn" data-zoom="foot_l">左足／趾</button>
+        </div>
+
+        <div class="multi-mode-row">
+          <label class="multi-mode-toggle" title="開啟後，點擊人體部位會立即加入多處傷口清單">
+            <input type="checkbox" id="multiClickToggle">
+            <span>⚡ 連點直接加入多處清單</span>
+          </label>
+          <span class="svg-legend">
+            <span><i class="legend-dot active"></i>當前</span>
+            <span><i class="legend-dot basket"></i>已在清單</span>
+          </span>
         </div>
 
         <div class="svg-stage">
@@ -165,6 +177,8 @@
           </div>
         </div>
 
+        <div id="basketMiniBar" class="basket-mini-bar" style="display:none;"></div>
+
         <div class="section-subhead">A. 主診斷 ICD-10-CM（完整 7 碼）</div>
         <div id="primaryIcdArea"></div>
 
@@ -189,7 +203,7 @@
         <div class="field-hint" style="margin-top:8px;">※ 學名藥健保碼因院所進藥廠牌而異，上方為代表性參考碼；您可於 <code>data/medications.js</code> 置換為診所實際藥品碼。</div>
       </section>
 
-      <section class="panel" aria-label="多處傷口清單與七區併計">
+      <section id="basketSection" class="panel" aria-label="多處傷口清單與七區併計">
         <div class="panel-head">
           <h2 class="panel-title"><span class="step-num">E</span>多處傷口清單（健保全身七區自動併計）</h2>
           <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">

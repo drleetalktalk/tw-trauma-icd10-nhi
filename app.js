@@ -9,6 +9,8 @@
 
   var FAV_KEY = 'trauma_favorites_v2';
   var THEME_KEY = 'trauma_theme';
+  var BACK_ONLY_PARTS = ['chest_back_r', 'chest_back_l', 'lower_back', 'buttock_r', 'buttock_l'];
+  var FRONT_ONLY_PARTS = ['chest_front_r', 'chest_front_l', 'abdomen'];
 
   var state = {
     orientation: 'front',
@@ -26,9 +28,132 @@
     searchQuery: '',
     showAllMeds: false,
     includeMedsInSummary: true,
+    multiClickMode: false,
     favorites: [],
     basket: []
   };
+
+  function syncViewForPart(partId) {
+    var p = DATA.bodyParts[partId];
+    if (!p) return;
+    if (p.zoomView) {
+      state.zoomView = p.zoomView;
+    } else if (BACK_ONLY_PARTS.indexOf(partId) !== -1) {
+      state.orientation = 'back';
+      state.zoomView = 'full';
+    } else if (FRONT_ONLY_PARTS.indexOf(partId) !== -1) {
+      state.orientation = 'front';
+      state.zoomView = 'full';
+    }
+  }
+
+  function formatCombinedProc(cp) {
+    return cp.count > 1 ? (cp.code + ' × ' + cp.count) : cp.code;
+  }
+
+  function buildFullSummaryText(agg) {
+    var summaryText = agg.emrSummary;
+    if (state.includeMedsInSummary) {
+      var seenMed = {};
+      var medLines = [];
+      state.basket.forEach(function (it) {
+        var mRecs = DATA.recommendMedications({
+          part: it.part,
+          woundType: it.woundType,
+          fractureOpen: it.fractureOpen,
+          statuses: it.statuses
+        });
+        mRecs.forEach(function (r) {
+          if (r.priority === 'first' && !seenMed[r.med.id]) {
+            seenMed[r.med.id] = true;
+            medLines.push('  - ' + r.med.name + '（參考碼 ' + r.med.primaryCode + '）');
+          }
+        });
+      });
+      if (medLines.length > 0) {
+        summaryText += '\n建議首選用藥參考：\n' + medLines.join('\n');
+      }
+    }
+    return summaryText;
+  }
+
+  function addCurrentToBasket() {
+    var part = DATA.bodyParts[state.selectedPartId];
+    var statusArr = Array.from(state.statuses);
+    var primaryIcd = DATA.resolvePrimaryIcd(part, state.woundType, state.encounter, state.statuses, {
+      fractureOpen: state.fractureOpen,
+      fbEyeSub: state.fbEyeSub
+    });
+    if (primaryIcd.notApplicable) {
+      showToast('此部位與傷病型態無適用診斷碼，未加入清單');
+      return;
+    }
+    var associatedCodes = DATA.resolveAssociatedCodes(part, state.woundType, state.encounter, state.statuses);
+    var nhi = DATA.computeNhiSuggestions({
+      part: part,
+      woundType: state.woundType,
+      encounter: state.encounter,
+      depth: state.depth,
+      lengthCm: state.lengthCm,
+      burnBsa: state.burnBsa,
+      fractureOpen: state.fractureOpen,
+      orthoAction: state.orthoAction,
+      fbEyeSub: state.fbEyeSub,
+      statuses: state.statuses
+    });
+    state.basket.push({
+      part: part,
+      woundType: state.woundType,
+      encounter: state.encounter,
+      depth: state.depth,
+      lengthCm: state.lengthCm,
+      burnBsa: state.burnBsa,
+      burnBsaLabel: bsaLabels[state.burnBsa],
+      fractureOpen: state.fractureOpen,
+      orthoAction: state.orthoAction,
+      fbEyeSub: state.fbEyeSub,
+      statuses: statusArr,
+      primaryIcd: primaryIcd,
+      associatedCodes: associatedCodes,
+      nhi: nhi
+    });
+    showToast('已加入「' + part.name + ' · ' + DATA.woundTypeMap[state.woundType].name + '」（共 ' + state.basket.length + ' 處）');
+    renderBasket();
+    renderAtlas();
+  }
+
+  function resetAll() {
+    state.orientation = 'front';
+    state.zoomView = 'full';
+    state.selectedPartId = 'forearm_r';
+    state.woundType = 'laceration';
+    state.encounter = 'A';
+    state.depth = 'superficial';
+    state.lengthCm = 3;
+    state.burnBsa = 'lt11';
+    state.fractureOpen = false;
+    state.orthoAction = 'splint';
+    state.fbEyeSub = 'cornea';
+    state.statuses = new Set();
+    state.searchQuery = '';
+    state.showAllMeds = false;
+    state.multiClickMode = false;
+    state.basket = [];
+    $('partSearch').value = '';
+    $('multiClickToggle').checked = false;
+    renderAll();
+    showToast('已一鍵清空全部選項與清單');
+  }
+
+  function syncLengthChips() {
+    document.querySelectorAll('#lengthBlock [data-len]').forEach(function (btn) {
+      var val = parseFloat(btn.getAttribute('data-len'));
+      var active = (val === 3 && state.lengthCm < 5) ||
+        (val === 7 && state.lengthCm >= 5 && state.lengthCm <= 10) ||
+        (val === 12 && state.lengthCm > 10);
+      btn.classList.toggle('active', active);
+    });
+  }
 
   var bsaLabels = {
     lt11: '<11 BSA',
@@ -98,12 +223,8 @@
   function applyConfig(cfg) {
     if (cfg.partId && DATA.bodyParts[cfg.partId]) {
       state.selectedPartId = cfg.partId;
-      var p = DATA.bodyParts[cfg.partId];
-      if (p.zoomView) state.zoomView = p.zoomView;
-      else state.zoomView = 'full';
-      if (cfg.partId.indexOf('back') !== -1 || cfg.partId.indexOf('buttock') !== -1) {
-        state.orientation = 'back';
-      }
+      state.zoomView = 'full';
+      syncViewForPart(cfg.partId);
     }
     if (cfg.woundType) state.woundType = cfg.woundType;
     if (cfg.encounter) state.encounter = cfg.encounter;
@@ -174,7 +295,13 @@
         state.selectedPartId = el.getAttribute('data-part');
         var part = DATA.bodyParts[state.selectedPartId];
         if (part && !part.hasNail) state.statuses.delete('nail_damage');
-        renderAll();
+        if (state.multiClickMode) {
+          addCurrentToBasket();
+          renderControls();
+          renderResults();
+        } else {
+          renderAll();
+        }
       };
       el.addEventListener('click', activate);
       el.addEventListener('keydown', function (e) {
@@ -203,7 +330,8 @@
 
   function renderAtlas() {
     var activeMode = state.zoomView === 'full' ? state.orientation : state.zoomView;
-    $('svgContainer').innerHTML = SVG.renderBodySvg(activeMode, state.selectedPartId);
+    var basketPartIds = state.basket.map(function (it) { return it.part.id; });
+    $('svgContainer').innerHTML = SVG.renderBodySvg(activeMode, state.selectedPartId, basketPartIds);
     bindSvgEvents();
 
     document.querySelectorAll('[data-orientation]').forEach(function (btn) {
@@ -239,8 +367,8 @@
       btn.addEventListener('click', function () {
         var pid = btn.getAttribute('data-quick-part');
         state.selectedPartId = pid;
+        syncViewForPart(pid);
         var part = DATA.bodyParts[pid];
-        if (part && part.zoomView) state.zoomView = part.zoomView;
         if (part && !part.hasNail) state.statuses.delete('nail_damage');
         renderAll();
       });
@@ -503,14 +631,6 @@
 
     // D. Medications
     renderMedications(part);
-
-    // Bind copy buttons
-    document.querySelectorAll('[data-copy]').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        var val = btn.getAttribute('data-copy');
-        copyText(val, val);
-      });
-    });
   }
 
   function renderMedications(part) {
@@ -561,13 +681,19 @@
 
   function renderBasket() {
     var area = $('basketArea');
+    var miniBar = $('basketMiniBar');
     var copyBtn = $('copySummaryBtn');
     var clearBtn = $('clearBasketBtn');
+    var addBtn = $('addToBasketBtn');
+
+    addBtn.textContent = state.basket.length > 0 ? ('＋ 加入清單 (' + state.basket.length + ')') : '＋ 加入清單';
 
     if (state.basket.length === 0) {
+      miniBar.style.display = 'none';
+      miniBar.innerHTML = '';
       copyBtn.style.display = 'none';
       clearBtn.style.display = 'none';
-      area.innerHTML = '<div class="empty-hint">若病患同時有 2 處以上傷口，請依序點選後按「＋ 加入清單」，系統會自動依台灣健保「全身七區」合併計算同一區域長度與建議處置碼。</div>';
+      area.innerHTML = '<div class="empty-hint">若病患同時有 2 處以上傷口，請依序點選後按「＋ 加入清單」（或開啟左側「⚡ 連點直接加入多處清單」），系統會自動依台灣健保「全身七區」計算同區併計長度與跨區處置碼數量。</div>';
       return;
     }
 
@@ -575,29 +701,44 @@
     clearBtn.style.display = 'inline-block';
 
     var agg = DATA.aggregateMultiWounds(state.basket);
-    var summaryText = agg.emrSummary;
+    var summaryText = buildFullSummaryText(agg);
 
-    if (state.includeMedsInSummary) {
-      var seenMed = {};
-      var medLines = [];
-      state.basket.forEach(function (it) {
-        var mRecs = DATA.recommendMedications({
-          part: it.part,
-          woundType: it.woundType,
-          fractureOpen: it.fractureOpen,
-          statuses: it.statuses
-        });
-        mRecs.forEach(function (r) {
-          if (r.priority === 'first' && !seenMed[r.med.id]) {
-            seenMed[r.med.id] = true;
-            medLines.push('  - ' + r.med.name + '（參考碼 ' + r.med.primaryCode + '）');
-          }
-        });
-      });
-      if (medLines.length > 0) {
-        summaryText += '\n建議首選用藥參考：\n' + medLines.join('\n');
-      }
-    }
+    // Top live mini-bar
+    miniBar.style.display = 'flex';
+    var miniChips = state.basket.map(function (it, idx) {
+      var w = DATA.woundTypeMap[it.woundType];
+      return '<span class="mini-chip">' +
+        escapeHtml(it.part.name + '·' + w.name) +
+        '<button type="button" class="mini-rm" data-remove="' + idx + '" title="移除">×</button>' +
+      '</span>';
+    }).join('');
+    var procText = agg.combinedProcedures.length
+      ? agg.combinedProcedures.map(function (cp) { return '<span class="mono">' + escapeHtml(formatCombinedProc(cp)) + '</span>'; }).join('、')
+      : '無特定創傷處置碼';
+    miniBar.innerHTML =
+      '<div class="mini-bar-top">' +
+        '<span class="mini-bar-title">已加入 ' + state.basket.length + ' 處傷病 · 共 ' + agg.regionSummaries.length + ' 個健保區</span>' +
+        '<div class="mini-bar-actions">' +
+          '<button type="button" class="chip-btn" id="miniJumpBtn">查看七區明細 ↓</button>' +
+          '<button type="button" class="btn-copy" id="miniCopyBtn">複製摘要</button>' +
+          '<button type="button" class="btn-ghost" id="miniClearBtn">清空清單</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="mini-bar-chips">' + miniChips + '</div>' +
+      '<div class="mini-procs">彙整處置碼：' + procText + '</div>';
+
+    $('miniJumpBtn').addEventListener('click', function () {
+      $('basketSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+    $('miniCopyBtn').addEventListener('click', function () {
+      copyText(summaryText, '完整病歷＋申報摘要');
+    });
+    $('miniClearBtn').addEventListener('click', function () {
+      state.basket = [];
+      renderBasket();
+      renderAtlas();
+      showToast('已清空多處傷口清單');
+    });
 
     var itemsHtml = state.basket.map(function (it, idx) {
       var w = DATA.woundTypeMap[it.woundType];
@@ -625,25 +766,39 @@
       var codes = rs.recommendedCodes.length
         ? rs.recommendedCodes.map(function (c) { return '<strong class="mono">' + escapeHtml(c.code) + '</strong>（' + escapeHtml(c.name) + '）'; }).join(' + ')
         : '不建議申報創傷處置碼';
+      var noteHtml = (rs.notes && rs.notes.length)
+        ? rs.notes.map(function (n) { return '<div class="merge-note">※ ' + escapeHtml(n) + '</div>'; }).join('')
+        : '';
       return '<div class="' + cls + '">' +
         '<div><strong>[' + escapeHtml(rs.region.name) + ']</strong> ' + rs.items.length + ' 處傷病' +
-          (rs.totalLength > 0 ? '，合計長度 <strong>' + rs.totalLength + ' cm</strong>' : '') + badge +
+          (rs.totalLength > 0 ? '，有效計長 <strong>' + rs.totalLength + ' cm</strong>' : '') + badge +
         '</div>' +
         '<div style="margin-top:3px;">→ 建議申報：' + codes + '</div>' +
+        noteHtml +
       '</div>';
     }).join('');
+
+    var combinedHtml = agg.combinedProcedures.length
+      ? '<div class="section-subhead">跨區彙整申報數量</div><div class="mini-procs" style="padding:8px 11px;border-radius:9px;background:var(--soft);border:1px solid var(--soft-strong);">' +
+          agg.combinedProcedures.map(function (cp) {
+            return '<span class="mono">' + escapeHtml(formatCombinedProc(cp)) + '</span>' + (cp.regions.length ? ' <span style="font-size:11.5px;color:var(--muted);font-weight:500;">(' + escapeHtml(cp.regions.join('、')) + ')</span>' : '');
+          }).join('　｜　') +
+        '</div>'
+      : '';
 
     area.innerHTML =
       '<div style="display:flex;flex-direction:column;gap:6px;">' + itemsHtml + '</div>' +
       '<div class="section-subhead">健保七區合併試算</div>' +
       mergeHtml +
+      combinedHtml +
       '<div class="emr-preview mono">' + escapeHtml(summaryText) + '</div>';
 
-    area.querySelectorAll('[data-remove]').forEach(function (btn) {
+    document.querySelectorAll('[data-remove]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         var idx = parseInt(btn.getAttribute('data-remove'), 10);
         state.basket.splice(idx, 1);
         renderBasket();
+        renderAtlas();
       });
     });
 
@@ -737,10 +892,29 @@
         renderAll();
       });
     });
+    // 單一事件委派處理所有複製按鈕
+    document.addEventListener('click', function (e) {
+      var btn = e.target.closest ? e.target.closest('[data-copy]') : null;
+      if (btn) {
+        var val = btn.getAttribute('data-copy');
+        copyText(val, val);
+      }
+    });
+
+    // 全站一鍵清空
+    $('resetAllBtn').addEventListener('click', resetAll);
+
+    // 連點直接加入多處清單
+    $('multiClickToggle').addEventListener('change', function (e) {
+      state.multiClickMode = e.target.checked;
+      showToast(state.multiClickMode ? '已開啟連點模式：點身體部位即自動加入清單' : '已關閉連點模式');
+    });
+
     $('lengthInput').addEventListener('input', function (e) {
       var val = parseFloat(e.target.value);
       if (!isNaN(val) && val > 0) {
         state.lengthCm = val;
+        syncLengthChips();
         renderResults();
       }
     });
@@ -787,49 +961,12 @@
       showToast('已收藏「' + label + '」');
     });
 
-    $('addToBasketBtn').addEventListener('click', function () {
-      var part = DATA.bodyParts[state.selectedPartId];
-      var statusArr = Array.from(state.statuses);
-      var primaryIcd = DATA.resolvePrimaryIcd(part, state.woundType, state.encounter, state.statuses, {
-        fractureOpen: state.fractureOpen,
-        fbEyeSub: state.fbEyeSub
-      });
-      var associatedCodes = DATA.resolveAssociatedCodes(part, state.woundType, state.encounter, state.statuses);
-      var nhi = DATA.computeNhiSuggestions({
-        part: part,
-        woundType: state.woundType,
-        encounter: state.encounter,
-        depth: state.depth,
-        lengthCm: state.lengthCm,
-        burnBsa: state.burnBsa,
-        fractureOpen: state.fractureOpen,
-        orthoAction: state.orthoAction,
-        fbEyeSub: state.fbEyeSub,
-        statuses: state.statuses
-      });
-      state.basket.push({
-        part: part,
-        woundType: state.woundType,
-        encounter: state.encounter,
-        depth: state.depth,
-        lengthCm: state.lengthCm,
-        burnBsa: state.burnBsa,
-        burnBsaLabel: bsaLabels[state.burnBsa],
-        fractureOpen: state.fractureOpen,
-        orthoAction: state.orthoAction,
-        fbEyeSub: state.fbEyeSub,
-        statuses: statusArr,
-        primaryIcd: primaryIcd,
-        associatedCodes: associatedCodes,
-        nhi: nhi
-      });
-      showToast('已加入「' + part.name + ' · ' + DATA.woundTypeMap[state.woundType].name + '」');
-      renderBasket();
-    });
+    $('addToBasketBtn').addEventListener('click', addCurrentToBasket);
 
     $('clearBasketBtn').addEventListener('click', function () {
       state.basket = [];
       renderBasket();
+      renderAtlas();
       showToast('已清空多處傷口清單');
     });
 

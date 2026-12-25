@@ -630,32 +630,42 @@
   }
 
   /*
-   * 多處傷口「全身七區」併計演算
+   * 多處傷口「全身七區」併計演算（修正跨區數量加總、臉部／非臉部分列、同區異類分離）
    */
   function aggregateMultiWounds(items) {
     var regionBuckets = {};
     var icdMap = {};
     var assocMap = {};
-    var extraNhiMap = {};
+    var abscessCount = 0;
+    var nailDigitSet = {};
+    var nailCount = 0;
 
-    items.forEach(function (item) {
-      var rId = item.part.nhiRegion;
+    function getBucket(rId) {
       if (!regionBuckets[rId]) {
         regionBuckets[rId] = {
           region: global.TRAUMA_DATA.nhiRegions[rId],
           items: [],
-          totalLength: 0,
-          hasDeep: false,
-          hasFace: false,
-          hasBurn: false,
-          hasSuture: false,
-          hasDressing: false,
+          facialWounds: [],
+          facialLen: 0,
+          facialDeep: false,
+          bodyWounds: [],
+          bodyWoundLen: 0,
+          bodyDeep: false,
+          sutureItems: [],
+          sutureLen: 0,
+          dressingItems: [],
+          dressingLen: 0,
+          burnItems: [],
           maxBurnBsa: null,
-          woundItems: [],
-          standaloneProcs: []
+          standaloneProcs: [],
+          seenStandalone: {}
         };
       }
-      var bucket = regionBuckets[rId];
+      return regionBuckets[rId];
+    }
+
+    items.forEach(function (item) {
+      var bucket = getBucket(item.part.nhiRegion);
       bucket.items.push(item);
 
       if (!item.primaryIcd.notApplicable && !icdMap[item.primaryIcd.code]) {
@@ -664,91 +674,178 @@
       item.associatedCodes.forEach(function (ac) {
         if (!assocMap[ac.code]) assocMap[ac.code] = ac;
       });
-      item.nhi.secondaryCodes.forEach(function (sc) {
-        if (sc.code === '48007C') extraNhiMap[sc.code] = sc;
-      });
+
+      var itemStatuses = item.statuses || [];
+      if (hasStatus(itemStatuses, 'abscess')) abscessCount += 1;
+      if (hasStatus(itemStatuses, 'nail_damage') && item.part.hasNail) {
+        if (!nailDigitSet[item.part.id]) {
+          nailDigitSet[item.part.id] = true;
+          nailCount += 1;
+        }
+      }
 
       var grp = item.nhi.group;
+      var len = parseFloat(item.lengthCm) || 0;
+
       if (grp === 'burn') {
-        bucket.hasBurn = true;
+        bucket.burnItems.push(item);
         var rank = { lt11: 1, '11_35': 2, '36_50': 3 };
         if (!bucket.maxBurnBsa || rank[item.burnBsa] > rank[bucket.maxBurnBsa]) {
           bucket.maxBurnBsa = item.burnBsa;
         }
-      } else if (grp === 'sup' || grp === 'deep' || grp === 'facial_sup' || grp === 'facial_deep') {
-        bucket.woundItems.push(item);
-        bucket.totalLength += parseFloat(item.lengthCm) || 0;
-        if (grp === 'deep' || grp === 'facial_deep') bucket.hasDeep = true;
-        if (grp === 'facial_sup' || grp === 'facial_deep') bucket.hasFace = true;
+      } else if (grp === 'facial_sup' || grp === 'facial_deep') {
+        bucket.facialWounds.push(item);
+        bucket.facialLen += len;
+        if (grp === 'facial_deep') bucket.facialDeep = true;
+      } else if (grp === 'sup' || grp === 'deep') {
+        bucket.bodyWounds.push(item);
+        bucket.bodyWoundLen += len;
+        if (grp === 'deep') bucket.bodyDeep = true;
       } else if (grp === 'suture') {
-        bucket.hasSuture = true;
-        bucket.totalLength += parseFloat(item.lengthCm) || 0;
+        bucket.sutureItems.push(item);
+        bucket.sutureLen += len;
       } else if (grp === 'dressing' || grp === 'abrasion') {
-        bucket.hasDressing = true;
-        bucket.totalLength += parseFloat(item.lengthCm) || 0;
+        bucket.dressingItems.push(item);
+        bucket.dressingLen += len;
       } else if (grp === 'fracture' || grp === 'sprain' || grp === 'fb_removal') {
         item.nhi.primaryCodes.forEach(function (pc) {
-          bucket.standaloneProcs.push(pc);
+          if (!bucket.seenStandalone[pc.code]) {
+            bucket.seenStandalone[pc.code] = true;
+            bucket.standaloneProcs.push(pc);
+          }
         });
       }
     });
 
     var regionSummaries = [];
-    var combinedProcedures = [];
-    var seenProc = {};
+    var combinedMap = {};
+    var combinedOrder = [];
 
-    function addCombined(p) {
-      if (!seenProc[p.code]) {
-        seenProc[p.code] = true;
-        combinedProcedures.push(p);
+    function addCombined(proc, qty, regionName) {
+      var n = qty || 1;
+      if (!combinedMap[proc.code]) {
+        combinedMap[proc.code] = {
+          code: proc.code,
+          name: proc.name,
+          points: proc.points,
+          proc: proc,
+          count: 0,
+          regions: []
+        };
+        combinedOrder.push(proc.code);
+      }
+      combinedMap[proc.code].count += n;
+      if (regionName && combinedMap[proc.code].regions.indexOf(regionName) === -1) {
+        combinedMap[proc.code].regions.push(regionName);
       }
     }
 
+    function round1(v) { return Math.round(v * 10) / 10; }
+
     Object.keys(regionBuckets).forEach(function (rId) {
       var b = regionBuckets[rId];
-      var roundedLen = Math.round(b.totalLength * 10) / 10;
+      var rName = b.region.name;
       var recs = [];
+      var notes = [];
       var mergedWarning = false;
+      var effectiveLen = 0;
 
-      if (b.woundItems.length > 0) {
-        var grp = b.hasFace ? (b.hasDeep ? 'facial_deep' : 'facial_sup') : (b.hasDeep ? 'deep' : 'sup');
-        var code = pickLengthCode(grp, roundedLen);
-        recs.push(code);
-        addCombined(code);
-        if (b.woundItems.length > 1) mergedWarning = true;
-      } else if (b.hasSuture) {
-        var sCode = pickLengthCode('suture', roundedLen);
-        recs.push(sCode);
-        addCombined(sCode);
-        if (b.items.length > 1) mergedWarning = true;
-      } else if (b.hasDressing) {
-        var dCode = pickLengthCode('dressing', roundedLen);
-        recs.push(dCode);
-        addCombined(dCode);
-        if (b.items.length > 1) mergedWarning = true;
+      if (b.facialWounds.length > 0) {
+        var fLen = round1(b.facialLen);
+        var fCode = pickLengthCode(b.facialDeep ? 'facial_deep' : 'facial_sup', fLen);
+        recs.push(fCode);
+        addCombined(fCode, 1, rName);
+        effectiveLen += fLen;
+        if (b.facialWounds.length > 1) {
+          mergedWarning = true;
+          notes.push('同區臉部 ' + b.facialWounds.length + ' 處創傷合併計長 ' + fLen + ' cm → ' + fCode.code);
+        }
       }
 
-      if (b.hasBurn) {
+      if (b.bodyWounds.length > 0) {
+        var wLen = round1(b.bodyWoundLen);
+        var wCode = pickLengthCode(b.bodyDeep ? 'deep' : 'sup', wLen);
+        recs.push(wCode);
+        addCombined(wCode, 1, rName);
+        effectiveLen += wLen;
+        if (b.bodyWounds.length > 1) {
+          mergedWarning = true;
+          notes.push('同區 ' + b.bodyWounds.length + ' 處創傷合併計長 ' + wLen + ' cm → ' + wCode.code);
+        }
+      }
+
+      if (b.facialWounds.length > 0 && b.bodyWounds.length > 0) {
+        notes.push('同屬頭頸區但臉部與非臉部創傷碼分列，請附處置前後照片與病歷繪圖說明');
+      }
+
+      if (b.sutureItems.length > 0) {
+        var sLen = round1(b.sutureLen);
+        var sCode = pickLengthCode('suture', sLen);
+        recs.push(sCode);
+        addCombined(sCode, 1, rName);
+        effectiveLen += sLen;
+        if (b.sutureItems.length > 1) {
+          mergedWarning = true;
+          notes.push('同區拆線 ' + b.sutureItems.length + ' 處合併計長 ' + sLen + ' cm → ' + sCode.code);
+        }
+      }
+
+      if (b.dressingItems.length > 0) {
+        var dLen = round1(b.dressingLen);
+        if (b.facialWounds.length > 0 || b.bodyWounds.length > 0) {
+          notes.push('同區另有表淺擦傷／換藥 ' + dLen + ' cm，原則併入同次創傷處置照護，不另重複申報換藥碼');
+        } else {
+          var dCode = pickLengthCode('dressing', dLen);
+          recs.push(dCode);
+          addCombined(dCode, 1, rName);
+          effectiveLen += dLen;
+          if (b.dressingItems.length > 1) {
+            mergedWarning = true;
+            notes.push('同區換藥／擦傷 ' + b.dressingItems.length + ' 處合併計長 ' + dLen + ' cm → ' + dCode.code);
+          }
+        }
+      }
+
+      if (b.burnItems.length > 0) {
         var bCode = b.maxBurnBsa === '36_50' ? nhiCodes['48016C'] : (b.maxBurnBsa === '11_35' ? nhiCodes['48015C'] : nhiCodes['48014C']);
         recs.push(bCode);
-        addCombined(bCode);
+        addCombined(bCode, 1, rName);
+        if (b.burnItems.length > 1) {
+          mergedWarning = true;
+          notes.push('同區多處燒燙傷建議合併評估總面積 (BSA) → ' + bCode.code);
+        }
       }
 
       b.standaloneProcs.forEach(function (sp) {
         if (!recs.some(function (x) { return x.code === sp.code; })) recs.push(sp);
-        addCombined(sp);
+        addCombined(sp, 1, rName);
       });
 
       regionSummaries.push({
         region: b.region,
         items: b.items,
-        totalLength: roundedLen,
+        totalLength: round1(effectiveLen),
         recommendedCodes: recs,
+        notes: notes,
         mergedWarning: mergedWarning
       });
     });
 
-    Object.keys(extraNhiMap).forEach(function (k) { addCombined(extraNhiMap[k]); });
+    if (abscessCount > 0) {
+      addCombined(nhiCodes['48007C'], Math.min(abscessCount, 5), '跨區膿瘍');
+    }
+    if (nailCount > 0) {
+      addCombined(nhiCodes['56006C'], 1, '拔甲首指');
+      if (nailCount > 1) {
+        addCombined(nhiCodes['56007C'], nailCount - 1, '拔甲加指');
+      }
+    }
+
+    var combinedProcedures = combinedOrder.map(function (c) { return combinedMap[c]; });
+
+    function formatProc(cp) {
+      return cp.count > 1 ? (cp.code + ' × ' + cp.count) : cp.code;
+    }
 
     var lines = ['【木子澄安診所 外傷診斷與健保處置摘要】'];
     lines.push('主診斷 ICD-10-CM：');
@@ -758,7 +855,7 @@
       lines.push('關聯／附加診斷碼：');
       assocKeys.forEach(function (c) { lines.push('  - ' + c + ' ' + assocMap[c].zh); });
     }
-    lines.push('傷病明細（健保七區併計）：');
+    lines.push('傷病明細（健保七區併計，共 ' + regionSummaries.length + ' 區 / ' + items.length + ' 處）：');
     regionSummaries.forEach(function (rs) {
       var partNames = rs.items.map(function (it) {
         var w = woundTypeMap[it.woundType];
@@ -766,10 +863,10 @@
         return it.part.name + ' ' + w.name + ' (' + detail + ')';
       }).join('、');
       var recText = rs.recommendedCodes.length ? rs.recommendedCodes.map(function (r) { return r.code; }).join(' + ') : '不建議申報創傷處置碼';
-      lines.push('  - [' + rs.region.name + '] ' + partNames + (rs.totalLength > 0 ? '，合計 ' + rs.totalLength + ' cm' : '') + ' → 建議 ' + recText);
+      lines.push('  - [' + rs.region.name + '] ' + partNames + (rs.totalLength > 0 ? '，有效計長 ' + rs.totalLength + ' cm' : '') + ' → 建議 ' + recText);
     });
     if (combinedProcedures.length > 0) {
-      lines.push('彙整建議處置碼：' + combinedProcedures.map(function (p) { return p.code; }).join('、'));
+      lines.push('彙整建議處置碼：' + combinedProcedures.map(formatProc).join('、'));
     }
 
     return {
