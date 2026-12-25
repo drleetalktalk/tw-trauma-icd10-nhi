@@ -68,17 +68,17 @@
     document.body.removeChild(ta);
   }
 
-  function syncViewForPart(partId) {
+  function syncViewForPart(partId, allowZoom) {
     var p = DATA.bodyParts[partId];
     if (!p) return;
-    if (p.zoomView) {
-      state.zoomView = p.zoomView;
-    } else if (BACK_ONLY_PARTS.indexOf(partId) !== -1) {
+    if (BACK_ONLY_PARTS.indexOf(partId) !== -1) {
       state.orientation = 'back';
       state.zoomView = 'full';
     } else if (FRONT_ONLY_PARTS.indexOf(partId) !== -1) {
       state.orientation = 'front';
       state.zoomView = 'full';
+    } else if (allowZoom && p.zoomView) {
+      state.zoomView = p.zoomView;
     }
   }
 
@@ -106,10 +106,10 @@
     };
   }
 
-  function selectPart(partId, forceNew) {
+  function selectPart(partId, forceNew, allowZoom) {
     var part = DATA.bodyParts[partId];
     if (!part) return;
-    syncViewForPart(partId);
+    syncViewForPart(partId, allowZoom);
 
     if (!forceNew) {
       var existing = null;
@@ -290,7 +290,7 @@
 
     $('quickPartList').querySelectorAll('[data-quick-part]').forEach(function (btn) {
       btn.addEventListener('click', function () {
-        selectPart(btn.getAttribute('data-quick-part'), false);
+        selectPart(btn.getAttribute('data-quick-part'), false, true);
       });
     });
   }
