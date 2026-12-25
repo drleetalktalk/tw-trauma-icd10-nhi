@@ -202,8 +202,8 @@
     var flip = isRight ? 'transform="translate(300,0) scale(-1,1)"' : '';
     // 文字標籤不翻轉，用座標對照
     var labels = isRight
-      ? { thumb: [232, 168], index: [195, 76], middle: [152, 58], ring: [112, 74], little: [78, 108], palm: [145, 198], wrist: [145, 272] }
-      : { thumb: [68, 168], index: [105, 76], middle: [148, 58], ring: [188, 74], little: [222, 108], palm: [155, 198], wrist: [155, 272] };
+      ? { thumb: [238, 168], index: [195, 76], middle: [152, 58], ring: [112, 74], little: [78, 108], palm: [145, 198], wrist: [145, 272] }
+      : { thumb: [62, 168], index: [105, 76], middle: [148, 58], ring: [188, 74], little: [222, 108], palm: [155, 198], wrist: [155, 272] };
 
     return [
       '<svg viewBox="0 0 300 320" class="body-svg zoom-svg" xmlns="http://www.w3.org/2000/svg">',
