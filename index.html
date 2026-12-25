@@ -3,19 +3,19 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>外傷 ICD-10-CM ＆ 台灣健保處置碼快查</title>
-  <meta name="description" content="專為台灣急診與診所醫師設計的外傷 ICD-10-CM (2023) 診斷碼、併發症關聯碼與健保建議處置碼快查工具，支援全身七區多處傷口自動併計與審查防呆提醒。">
+  <title>外傷 ICD-10-CM ＆ 台灣健保處置碼快查 v2</title>
+  <meta name="description" content="專為台灣急診與診所醫師設計的外傷 ICD-10-CM (2023) 診斷碼、骨折／扭傷／異物取出、健保處置碼、急診抗生素／破傷風藥品碼與七區自動併計快查工具。">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <header class="site-header">
     <div class="header-inner">
       <div>
-        <div class="eyebrow">TAIWAN ER &amp; CLINIC · TRAUMA CODING ATLAS</div>
+        <div class="eyebrow">TAIWAN ER &amp; CLINIC · TRAUMA CODING ATLAS · V2</div>
         <h1 class="header-title">
-          外傷快查 <span class="sub-code">ICD-10-CM ＆ 健保處置碼</span>
+          外傷快查 <span class="sub-code">ICD-10-CM ＆ 健保處置碼 ＆ 藥品碼</span>
         </h1>
-        <p class="header-desc">點選部位 → 選傷口型態與狀態 → 自動帶出完整 7 碼診斷、Cellulitis 關聯碼與健保申報建議</p>
+        <p class="header-desc">涵蓋傷口／燒燙傷／骨折／扭傷／異物取出、Cellulitis 關聯碼、健保申報防呆與抗生素／破傷風參考碼</p>
       </div>
       <div class="header-actions">
         <span class="pill-badge"><span class="dot"></span>2023 ICD-10-CM · 離線可用</span>
@@ -24,8 +24,20 @@
     </div>
   </header>
 
+  <!-- 一鍵情境範本 ＆ 我的常用收藏 -->
+  <section class="presets-strip" aria-label="快速情境與常用收藏">
+    <div class="presets-row">
+      <span class="strip-label">⚡ 急診常見一鍵帶入：</span>
+      <div id="presetBar" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
+    </div>
+    <div class="saved-row" id="savedRow" style="display:none;">
+      <span class="strip-label">⭐ 常用收藏：</span>
+      <div id="favoritesBar" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
+    </div>
+  </section>
+
   <main class="layout">
-    <!-- 左欄：01 選擇部位 + 02 傷口條件 -->
+    <!-- 左欄：01 選擇部位 + 02 傷病條件 -->
     <div class="column">
       <section class="panel" aria-label="部位選擇">
         <div class="panel-head">
@@ -50,14 +62,14 @@
         </div>
 
         <div class="site-search-box">
-          <input id="partSearch" class="search-input" type="search" placeholder="快搜部位（例如：右前臂、食指、眼周、臀部、腳踝）">
+          <input id="partSearch" class="search-input" type="search" placeholder="快搜部位或口語關鍵字（按 / 聚焦，例：翻船、鐵釘、狗咬、右前臂、食指）">
           <div id="quickPartList" class="quick-list"></div>
         </div>
       </section>
 
       <section class="panel" aria-label="傷口型態與狀態">
         <div class="panel-head">
-          <h2 class="panel-title"><span class="step-num">02</span>傷口型態、程度與狀態</h2>
+          <h2 class="panel-title"><span class="step-num">02</span>傷病型態、處置與狀態</h2>
         </div>
 
         <div class="field-block">
@@ -66,12 +78,37 @@
         </div>
 
         <div class="field-block">
-          <div class="field-label">傷口型態</div>
-          <div class="wound-grid" id="woundTypeGrid"></div>
+          <div class="field-label">傷病型態 <span class="field-hint">表淺傷口 ／ 骨折扭傷異物 ／ 燒燙傷</span></div>
+          <div id="woundTypeGrid"></div>
+        </div>
+
+        <!-- 眼部異物細分 -->
+        <div class="field-block" id="eyeFbBlock" style="display:none;">
+          <div class="field-label">眼部異物位置細分</div>
+          <div class="seg-group" style="display:flex;width:100%;">
+            <button type="button" class="seg-btn active" style="flex:1;" data-eye-fb="cornea">角膜異物 (T15.0)</button>
+            <button type="button" class="seg-btn" style="flex:1;" data-eye-fb="conj">結膜囊 (T15.1)</button>
+            <button type="button" class="seg-btn" style="flex:1;" data-eye-fb="skin">眼瞼皮膚 (S00.25)</button>
+          </div>
+        </div>
+
+        <!-- 骨折閉鎖／開放 -->
+        <div class="field-block" id="fractureOpenBlock" style="display:none;">
+          <div class="field-label">骨折開放性評估 <span class="field-hint">影響第 7 碼 A / B 與抗生素建議</span></div>
+          <div class="seg-group" style="display:flex;width:100%;">
+            <button type="button" class="seg-btn active" style="flex:1;" data-fx-open="false">閉鎖性骨折 (A)</button>
+            <button type="button" class="seg-btn" style="flex:1;" data-fx-open="true">開放性骨折 (B)</button>
+          </div>
+        </div>
+
+        <!-- 骨折／扭傷處置方式 -->
+        <div class="field-block" id="orthoActionBlock" style="display:none;">
+          <div class="field-label">骨科處置方式 <span class="field-hint">自動對應石膏副木／徒手復位碼</span></div>
+          <div class="seg-group" id="orthoActionGroup" style="display:flex;flex-wrap:wrap;width:100%;"></div>
         </div>
 
         <div class="field-block" id="depthBlock">
-          <div class="field-label">傷口深度 <span class="field-hint">影響淺部 vs 深部複雜申報</span></div>
+          <div class="field-label">傷口／異物深度 <span class="field-hint">影響淺部 vs 深部複雜／深部異物碼</span></div>
           <div class="seg-group" style="display:flex;width:100%;">
             <button type="button" class="seg-btn active" style="flex:1;" data-depth="superficial">表淺（皮膚／皮下）</button>
             <button type="button" class="seg-btn" style="flex:1;" data-depth="deep">深部複雜（肌／神經／肌腱／骨膜）</button>
@@ -101,13 +138,13 @@
         </div>
 
         <div class="field-block">
-          <div class="field-label">傷口狀態與併發症（可複選）<span class="field-hint">自動帶出關聯診斷碼</span></div>
+          <div class="field-label">傷口狀態與併發症（可複選）<span class="field-hint">自動帶出關聯碼與藥品</span></div>
           <div class="status-grid" id="statusGrid"></div>
         </div>
       </section>
     </div>
 
-    <!-- 右欄：即時結果、處置碼、多處傷口清單 -->
+    <!-- 右欄：即時結果、處置碼、藥品碼、多處傷口清單 -->
     <div class="column">
       <section class="panel" aria-label="診斷與處置結果">
         <div class="summary-banner" id="summaryBanner">
@@ -115,7 +152,10 @@
             <div class="summary-main" id="summaryTitle">—</div>
             <div class="summary-meta" id="summaryMeta"></div>
           </div>
-          <button type="button" id="addToBasketBtn" class="btn-primary">＋ 加入多處傷口清單</button>
+          <div class="summary-btn-group">
+            <button type="button" id="saveFavBtn" class="btn-fav" title="儲存目前組合到上方常用收藏">⭐ 收藏</button>
+            <button type="button" id="addToBasketBtn" class="btn-primary">＋ 加入清單</button>
+          </div>
         </div>
 
         <div class="section-subhead">A. 主診斷 ICD-10-CM（完整 7 碼）</div>
@@ -133,29 +173,42 @@
         </details>
       </section>
 
+      <section class="panel" aria-label="急診外傷常用抗生素與破傷風藥品碼">
+        <div class="panel-head">
+          <h2 class="panel-title"><span class="step-num">D</span>急診外傷常見抗生素 ＆ 破傷風藥品碼</h2>
+          <button type="button" id="toggleAllMedsBtn" class="chip-btn">顯示全部 9 項藥品</button>
+        </div>
+        <div id="medsArea" class="med-list"></div>
+        <div class="field-hint" style="margin-top:8px;">※ 學名藥健保碼因院所進藥廠牌而異，上方為代表性參考碼；您可於 <code>data/medications.js</code> 置換為診所實際藥品碼。</div>
+      </section>
+
       <section class="panel" aria-label="多處傷口清單與七區併計">
         <div class="panel-head">
-          <h2 class="panel-title"><span class="step-num">D</span>多處傷口清單（健保全身七區自動併計）</h2>
-          <div style="display:flex;gap:6px;">
+          <h2 class="panel-title"><span class="step-num">E</span>多處傷口清單（健保全身七區自動併計）</h2>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+            <label style="font-size:11.5px;color:var(--muted);display:inline-flex;align-items:center;gap:4px;cursor:pointer;">
+              <input type="checkbox" id="includeMedsInSummary" checked> 摘要含建議用藥
+            </label>
             <button type="button" id="copySummaryBtn" class="btn-copy" style="display:none;">一鍵複製病歷＋申報摘要</button>
             <button type="button" id="clearBasketBtn" class="btn-ghost" style="display:none;">清空清單</button>
           </div>
         </div>
         <div id="basketArea">
-          <div class="empty-hint">若病患同時有 2 處以上傷口，請依序點選後按「＋ 加入多處傷口清單」，系統會自動依台灣健保「全身七區」規範合併計算同一區域長度與建議處置碼。</div>
+          <div class="empty-hint">若病患同時有 2 處以上傷口，請依序點選後按「＋ 加入清單」，系統會自動依台灣健保「全身七區」合併計算同一區域長度與建議處置碼。</div>
         </div>
       </section>
     </div>
   </main>
 
   <footer class="site-footer">
-    <div>本系統僅供臨床醫師快速查詢參考，實際診斷與申報請依衛生福利部中央健康保險署最新公告及病歷記載為準。</div>
-    <div>資料規則存放於 <code>data/bodyParts.js</code> 與 <code>data/nhiRules.js</code> · 可隨時於 GitHub 線上微調。</div>
+    <div>本系統僅供臨床醫師快速查詢參考，實際診斷、處方與申報請依衛福部健保署最新公告及完整病歷記載為準。</div>
+    <div>規則資料參考健保支付標準與 GitHub 公開專案（<code>lab22-tw/NHI_Code</code>、<code>johnkao3/nhi-icd-10-data</code>）· 可於 <code>data/</code> 目錄隨時微調。</div>
   </footer>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script src="data/bodyParts.js"></script>
+  <script src="data/medications.js"></script>
   <script src="data/nhiRules.js"></script>
   <script src="components/bodySvg.js"></script>
   <script src="app.js"></script>

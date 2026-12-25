@@ -12,6 +12,8 @@
   --body: #dce9ed;
   --hover: #b4dbd8;
   --body-stroke: #8eaab4;
+  --label-halo: rgba(255, 255, 255, 0.94);
+  --active-fill: #0b8a90;
   --amber: #8a5b20;
   --amber-bg: #fef7e6;
   --amber-line: #f0d79e;
@@ -38,6 +40,8 @@
   --body: #2d4d59;
   --hover: #426c71;
   --body-stroke: #567d8c;
+  --label-halo: rgba(17, 35, 45, 0.92);
+  --active-fill: #2aa39a;
   --amber: #f1c284;
   --amber-bg: #362a17;
   --amber-line: #6d5226;
@@ -330,9 +334,13 @@ html, body {
 }
 
 .body-svg .hit-part.active {
-  fill: var(--accent);
-  stroke: var(--accent);
-  stroke-width: 2;
+  fill: var(--active-fill);
+  stroke: #05494d;
+  stroke-width: 2.2;
+}
+
+[data-theme="dark"] .body-svg .hit-part.active {
+  stroke: #9bf3e7;
 }
 
 .body-svg .svg-bone-hint {
@@ -371,25 +379,37 @@ html, body {
 .body-svg .svg-label {
   fill: var(--ink);
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 800;
   text-anchor: middle;
   pointer-events: none;
+  paint-order: stroke fill;
+  stroke: var(--label-halo);
+  stroke-width: 3.4px;
+  stroke-linejoin: round;
 }
 
 .body-svg .svg-label-sm {
   fill: var(--ink);
   font-size: 10.5px;
-  font-weight: 700;
+  font-weight: 800;
   text-anchor: middle;
   pointer-events: none;
+  paint-order: stroke fill;
+  stroke: var(--label-halo);
+  stroke-width: 3px;
+  stroke-linejoin: round;
 }
 
 .body-svg .svg-label-xs {
   fill: var(--ink);
   font-size: 9.2px;
-  font-weight: 600;
+  font-weight: 700;
   text-anchor: middle;
   pointer-events: none;
+  paint-order: stroke fill;
+  stroke: var(--label-halo);
+  stroke-width: 2.8px;
+  stroke-linejoin: round;
 }
 
 .body-svg .svg-caption {
@@ -1030,4 +1050,203 @@ html, body {
 .toast.show {
   opacity: 1;
   transform: translateX(-50%) translateY(0);
+}
+
+/* ── v2 Presets, Favorites, Meds & Tabs ── */
+.presets-strip {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 12px 20px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.presets-row,
+.saved-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.strip-label {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.preset-btn {
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 4px 11px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.preset-btn:hover {
+  border-color: var(--accent);
+  background: var(--soft);
+  color: var(--accent);
+}
+
+.fav-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid var(--amber-line);
+  background: var(--amber-bg);
+  color: var(--amber);
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.fav-del {
+  background: transparent;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  font-size: 12px;
+  padding: 0 2px;
+  opacity: 0.7;
+}
+
+.fav-del:hover {
+  opacity: 1;
+}
+
+.wound-cat-title {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--muted);
+  margin: 8px 0 5px;
+}
+
+.wound-cat-title:first-child {
+  margin-top: 0;
+}
+
+.med-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.med-card {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: var(--card-alt);
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.med-card.priority-first {
+  border-color: var(--soft-strong);
+  background: var(--soft);
+}
+
+.med-card.priority-eval {
+  border-color: var(--amber-line);
+  background: var(--amber-bg);
+}
+
+.med-name {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.med-spec {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.med-codes-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 5px;
+  align-items: center;
+}
+
+.med-code-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.med-code-pill:hover {
+  border-color: var(--accent);
+  background: var(--soft);
+}
+
+.med-reason {
+  font-size: 11.5px;
+  color: var(--ink);
+  margin-top: 4px;
+}
+
+.med-dosing {
+  font-size: 11.5px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.btn-fav {
+  border: 1px solid var(--amber-line);
+  background: var(--amber-bg);
+  color: var(--amber);
+  font-size: 12.5px;
+  font-weight: 700;
+  padding: 7px 11px;
+  border-radius: 9px;
+  cursor: pointer;
+}
+
+.btn-fav:hover {
+  filter: brightness(0.96);
+}
+
+.summary-btn-group {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.phase-row.cols-4 {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+@media (max-width: 720px) {
+  .phase-row.cols-4 {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.kbd {
+  font-size: 10.5px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  border: 1px solid var(--line);
+  background: var(--card-alt);
+  color: var(--muted);
 }

@@ -163,9 +163,9 @@
       '<text x="150" y="68" class="svg-label">頭皮</text>',
       // 臉部基底（額頭／臉頰／下巴）
       partTag('path', 'd="M78,110 Q114,88 150,88 Q186,88 222,110 L218,176 Q208,236 150,248 Q92,236 82,176 Z"', 'face_other', '額頭／臉頰／下巴', selectedId),
-      '<text x="150" y="114" class="svg-label-sm">額頭</text>',
-      '<text x="108" y="180" class="svg-label-xs">右頰</text>',
-      '<text x="192" y="180" class="svg-label-xs">左頰</text>',
+      '<text x="150" y="114" class="svg-label-sm">額頭／臉頰</text>',
+      '<text x="108" y="182" class="svg-label-xs">右頰</text>',
+      '<text x="192" y="182" class="svg-label-xs">左頰</text>',
       '<text x="150" y="232" class="svg-label-xs">下巴</text>',
       // 左右耳
       partTag('ellipse', 'cx="67" cy="154" rx="13" ry="26"', 'ear_r', '右耳部', selectedId),
