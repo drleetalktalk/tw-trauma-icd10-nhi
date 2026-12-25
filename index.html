@@ -3,19 +3,26 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>外傷 ICD-10-CM ＆ 台灣健保處置碼快查 v2</title>
-  <meta name="description" content="專為台灣急診與診所醫師設計的外傷 ICD-10-CM (2023) 診斷碼、骨折／扭傷／異物取出、健保處置碼、急診抗生素／破傷風藥品碼與七區自動併計快查工具。">
+  <title>木子澄安診所 外傷編碼與申報快查系統</title>
+  <meta name="description" content="木子澄安診所（MUZI CHENG AN CLINIC）專屬外傷 ICD-10-CM (2023) 診斷碼、骨折／扭傷／異物取出、健保處置碼、急診抗生素／破傷風藥品碼與七區自動併計快查工具。">
+  <link rel="icon" type="image/png" href="assets/favicon.png">
+  <link rel="apple-touch-icon" href="assets/favicon.png">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <header class="site-header">
     <div class="header-inner">
-      <div>
-        <div class="eyebrow">TAIWAN ER &amp; CLINIC · TRAUMA CODING ATLAS · V2</div>
-        <h1 class="header-title">
-          外傷快查 <span class="sub-code">ICD-10-CM ＆ 健保處置碼 ＆ 藥品碼</span>
-        </h1>
-        <p class="header-desc">涵蓋傷口／燒燙傷／骨折／扭傷／異物取出、Cellulitis 關聯碼、健保申報防呆與抗生素／破傷風參考碼</p>
+      <div class="brand-lockup">
+        <div class="brand-logo-box">
+          <img src="assets/logo-mark.png" alt="木子澄安診所 Logo">
+        </div>
+        <div>
+          <div class="eyebrow">MUZI CHENG AN CLINIC · TRAUMA CODING ATLAS</div>
+          <h1 class="header-title">
+            木子澄安診所 外傷編碼與申報快查系統
+          </h1>
+          <p class="header-desc">ICD-10-CM (2023) 診斷碼、Cellulitis 關聯碼、骨折扭傷異物、台灣健保處置碼與常用藥品碼</p>
+        </div>
       </div>
       <div class="header-actions">
         <span class="pill-badge"><span class="dot"></span>2023 ICD-10-CM · 離線可用</span>
@@ -201,8 +208,23 @@
   </main>
 
   <footer class="site-footer">
-    <div>本系統僅供臨床醫師快速查詢參考，實際診斷、處方與申報請依衛福部健保署最新公告及完整病歷記載為準。</div>
-    <div>規則資料參考健保支付標準與 GitHub 公開專案（<code>lab22-tw/NHI_Code</code>、<code>johnkao3/nhi-icd-10-data</code>）· 可於 <code>data/</code> 目錄隨時微調。</div>
+    <div class="footer-clinic-bar">
+      <div class="footer-brand">
+        <img src="assets/logo-mark.png" alt="木子澄安診所">
+        <div>
+          <div class="footer-clinic-name">木子澄安診所</div>
+          <div class="footer-clinic-en">MUZI CHENG AN CLINIC</div>
+        </div>
+      </div>
+      <div class="footer-contacts">
+        <a class="footer-link" href="https://maps.app.goo.gl/UyptyAbc7VxuwVt29" target="_blank" rel="noopener">📍 高雄市仁武區仁孝路 282 號 1 至 2 樓</a>
+        <a class="footer-link" href="tel:073739496">📞 (07) 373-9496</a>
+      </div>
+    </div>
+    <div class="footer-meta">
+      <div>本系統僅供臨床醫師快速查詢參考，實際診斷、處方與申報請依衛福部健保署最新公告及完整病歷記載為準。</div>
+      <div>規則資料參考健保支付標準與 GitHub 公開專案（<code>lab22-tw/NHI_Code</code>、<code>johnkao3/nhi-icd-10-data</code>）· 可於 <code>data/</code> 目錄隨時微調。</div>
+    </div>
   </footer>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>

@@ -750,7 +750,7 @@
 
     Object.keys(extraNhiMap).forEach(function (k) { addCombined(extraNhiMap[k]); });
 
-    var lines = ['【外傷診斷與健保處置摘要】'];
+    var lines = ['【木子澄安診所 外傷診斷與健保處置摘要】'];
     lines.push('主診斷 ICD-10-CM：');
     Object.keys(icdMap).forEach(function (c) { lines.push('  - ' + c + ' ' + icdMap[c].zh); });
     var assocKeys = Object.keys(assocMap);
